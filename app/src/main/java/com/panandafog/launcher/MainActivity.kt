@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
             paletteId = preferences.getString(PALETTE, null),
             modeId = preferences.getString(THEME_MODE, null),
             legacyMonochrome = preferences.getBoolean(MONOCHROME_THEME, false),
+            backgroundId = preferences.getString(BACKGROUND, null),
+            geometryMotion = preferences.getBoolean(GEOMETRY_MOTION, false),
         )
         applyThemeMode(appearance.mode)
         WindowCompat.enableEdgeToEdge(window)
@@ -125,6 +127,8 @@ class MainActivity : ComponentActivity() {
         preferences.edit {
             putString(PALETTE, value.palette.id)
             putString(THEME_MODE, value.mode.id)
+            putString(BACKGROUND, value.background.id)
+            putBoolean(GEOMETRY_MOTION, value.geometryMotion)
         }
         appearance = value
         if (value.mode != previousMode) applyThemeMode(value.mode)
@@ -199,6 +203,8 @@ class MainActivity : ComponentActivity() {
         const val MONOCHROME_THEME = "monochrome_theme"
         const val PALETTE = "palette"
         const val THEME_MODE = "theme_mode"
+        const val BACKGROUND = "background"
+        const val GEOMETRY_MOTION = "geometry_motion"
         const val SYSTEM_APP_FLAGS = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
     }
 }

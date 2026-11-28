@@ -5,13 +5,17 @@ import org.junit.Test
 
 class LauncherAppearanceTest {
     @Test
-    fun everyPaletteCanBeRestoredIndependentlyOfTheThemeMode() {
+    fun allAppearanceChoicesCanBeRestoredIndependently() {
         for (palette in LauncherPalette.entries) {
             for (mode in LauncherThemeMode.entries) {
-                assertEquals(
-                    LauncherAppearance(palette, mode),
-                    LauncherAppearance.fromPreferences(palette.id, mode.id, legacyMonochrome = false),
-                )
+                for (background in LauncherBackground.entries) {
+                    assertEquals(
+                        LauncherAppearance(palette, mode, background),
+                        LauncherAppearance.fromPreferences(
+                            palette.id, mode.id, legacyMonochrome = false, backgroundId = background.id,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -20,7 +24,32 @@ class LauncherAppearanceTest {
     fun existingMonochromePreferenceKeepsItsPalette() {
         val appearance = LauncherAppearance.fromPreferences(null, null, legacyMonochrome = true)
 
-        assertEquals(LauncherAppearance(LauncherPalette.Monochrome, LauncherThemeMode.System), appearance)
+        assertEquals(
+            LauncherAppearance(LauncherPalette.Monochrome, LauncherThemeMode.System, LauncherBackground.None),
+            appearance,
+        )
+    }
+
+    @Test
+    fun existingAppearanceKeepsItsBackgroundWhenUpgrading() {
+        for (palette in LauncherPalette.entries) {
+            val appearance = LauncherAppearance.fromPreferences(palette.id, "dark", legacyMonochrome = false)
+            val expected = if (palette.monochrome) LauncherBackground.None else LauncherBackground.Geometry
+
+            assertEquals(expected, appearance.background)
+        }
+    }
+
+    @Test
+    fun geometryMotionIsRestoredIndependentlyOfTheSelectedBackground() {
+        for (background in LauncherBackground.entries) {
+            val enabled = LauncherAppearance.fromPreferences(
+                "monochrome", "dark", legacyMonochrome = false, backgroundId = background.id,
+                geometryMotion = true,
+            )
+
+            assertEquals(LauncherAppearance(LauncherPalette.Monochrome, LauncherThemeMode.Dark, background, true), enabled)
+        }
     }
 
     @Test

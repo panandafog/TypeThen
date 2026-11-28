@@ -18,6 +18,11 @@
     <string name="palette_forest">Лес</string>
     <string name="palette_sunset">Закат</string>
     <string name="palette_monochrome">Чёрно-белая</string>
+    <string name="background">Фон</string>
+    <string name="background_none">Без оформления</string>
+    <string name="background_geometry">Геометрия</string>
+    <string name="geometry_motion">Эффекты движения</string>
+    <string name="geometry_motion_description">Фигуры плывут, вращаются и реагируют на наклон телефона</string>
     <string name="theme_mode">Режим оформления</string>
     <string name="theme_mode_system">Как в системе</string>
     <string name="theme_mode_light">Светлый</string>

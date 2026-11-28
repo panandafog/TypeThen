@@ -26,15 +26,27 @@ internal enum class LauncherThemeMode(
     Dark("dark", R.string.theme_mode_dark, UiModeManager.MODE_NIGHT_YES),
 }
 
+internal enum class LauncherBackground(
+    val id: String,
+    @get:StringRes val label: Int,
+) {
+    None("none", R.string.background_none),
+    Geometry("geometry", R.string.background_geometry),
+}
+
 internal data class LauncherAppearance(
     val palette: LauncherPalette = LauncherPalette.Colorful,
     val mode: LauncherThemeMode = LauncherThemeMode.System,
+    val background: LauncherBackground = LauncherBackground.Geometry,
+    val geometryMotion: Boolean = false,
 ) {
     companion object {
         fun fromPreferences(
             paletteId: String?,
             modeId: String?,
             legacyMonochrome: Boolean,
+            backgroundId: String? = null,
+            geometryMotion: Boolean = false,
         ): LauncherAppearance {
             val palette = LauncherPalette.entries.firstOrNull { it.id == paletteId }
                 ?: if (paletteId == null && legacyMonochrome) {
@@ -44,7 +56,9 @@ internal data class LauncherAppearance(
                 }
             val mode = LauncherThemeMode.entries.firstOrNull { it.id == modeId }
                 ?: LauncherThemeMode.System
-            return LauncherAppearance(palette, mode)
+            val background = LauncherBackground.entries.firstOrNull { it.id == backgroundId }
+                ?: if (palette.monochrome) LauncherBackground.None else LauncherBackground.Geometry
+            return LauncherAppearance(palette, mode, background, geometryMotion)
         }
     }
 }

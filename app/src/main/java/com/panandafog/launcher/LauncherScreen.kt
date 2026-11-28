@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,19 +46,16 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,10 +65,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -81,7 +77,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -115,11 +110,7 @@ internal fun LauncherScreen(
     val idle = query.isEmpty() && !keyboardVisible
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val background = if (monochrome) {
-        SolidColor(colors.surface)
-    } else {
-        Brush.verticalGradient(listOf(colors.surface, colors.surfaceContainerHigh))
-    }
+    val background = appearance.background
     val resultOffset = with(LocalDensity.current) { 20.dp.roundToPx() }
 
     // Leaving the empty default Home task sends Android back to the same screen.
@@ -132,31 +123,40 @@ internal fun LauncherScreen(
         listState.requestScrollToItem(0)
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .background(background.brush(colors, monochrome)),
     ) {
-        if (!monochrome) {
+        if (background != LauncherBackground.None) {
             val artworkOpacity = animateFloatAsState(
                 targetValue = if (idle) 1f else 0f,
                 animationSpec = motion.fastEffectsSpec(),
                 label = "Artwork opacity",
             )
-            val artworkSize = minOf(maxWidth * 0.94f, maxHeight * 0.55f, 456.dp)
-            LauncherArtwork(
-                width = artworkSize,
+            BoxWithConstraints(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = -maxHeight * 0.08f)
-                    .graphicsLayer { alpha = artworkOpacity.value },
-            )
+                    .matchParentSize()
+                    .graphicsLayer { alpha = artworkOpacity.value }
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+            ) {
+                val artworkWidthFraction = if (appearance.geometryMotion) 0.86f else 0.94f
+                val artworkSize = minOf(maxWidth * artworkWidthFraction, maxHeight * 0.55f, 456.dp)
+                background.Artwork(
+                    width = artworkSize,
+                    motionEnabled = appearance.geometryMotion,
+                    motionActive = idle && !settingsOpen,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(y = -maxHeight * 0.08f),
+                )
+            }
         }
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
@@ -382,36 +382,4 @@ private fun SearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         onKeyboardAction = { onSearch() },
     )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun LauncherArtwork(width: Dp, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Box(modifier.size(width = width, height = width * 0.77f)) {
-        Spacer(
-            Modifier
-                .align(Alignment.Center)
-                .offset(x = -width * 0.1f, y = width * 0.025f)
-                .size(width * 0.70f)
-                .rotate(-14f)
-                .background(colors.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
-        )
-        Spacer(
-            Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = -width * 0.065f, y = width * 0.03f)
-                .size(width * 0.29f)
-                .rotate(14f)
-                .background(colors.tertiaryContainer, MaterialShapes.Clover4Leaf.toShape()),
-        )
-        Spacer(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = -width * 0.045f, y = -width * 0.05f)
-                .size(width * 0.36f)
-                .rotate(-28f)
-                .background(colors.secondaryContainer, MaterialShapes.Pill.toShape()),
-        )
-    }
 }

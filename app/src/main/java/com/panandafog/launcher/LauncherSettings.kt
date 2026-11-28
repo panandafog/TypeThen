@@ -1,5 +1,6 @@
 package com.panandafog.launcher
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,21 +13,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,21 +74,64 @@ internal fun LauncherSettings(
                 onSelect = { onAppearanceChange(appearance.copy(palette = it)) },
             )
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                ThemeModePicker(
+                AppearancePicker(
+                    title = R.string.background,
+                    selected = appearance.background,
+                    options = LauncherBackground.entries,
+                    label = LauncherBackground::label,
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+                    onSelect = { onAppearanceChange(appearance.copy(background = it)) },
+                    preview = { BackgroundPreview(it, appearance.palette.monochrome) },
+                )
+                AppearancePicker(
+                    title = R.string.theme_mode,
                     selected = appearance.mode,
+                    options = LauncherThemeMode.entries,
+                    label = LauncherThemeMode::label,
+                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
                     onSelect = { onAppearanceChange(appearance.copy(mode = it)) },
                 )
-                SegmentedListItem(
-                    onClick = onOpenSystemSettings,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    leadingContent = {
-                        Icon(painterResource(R.drawable.ic_settings), contentDescription = null)
-                    },
-                ) {
-                    Text(stringResource(R.string.system_settings))
-                }
             }
+            if (appearance.background == LauncherBackground.Geometry) {
+                GeometrySettings(
+                    motionEnabled = appearance.geometryMotion,
+                    onMotionChange = { onAppearanceChange(appearance.copy(geometryMotion = it)) },
+                )
+            }
+            SegmentedListItem(
+                onClick = onOpenSystemSettings,
+                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                verticalAlignment = Alignment.CenterVertically,
+                leadingContent = {
+                    Icon(painterResource(R.drawable.ic_settings), contentDescription = null)
+                },
+            ) {
+                Text(stringResource(R.string.system_settings))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeometrySettings(motionEnabled: Boolean, onMotionChange: (Boolean) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.background_geometry),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+            modifier = Modifier.toggleable(
+                value = motionEnabled,
+                role = Role.Switch,
+                onValueChange = onMotionChange,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            supportingContent = { Text(stringResource(R.string.geometry_motion_description)) },
+            trailingContent = { Switch(checked = motionEnabled, onCheckedChange = null) },
+        ) {
+            Text(stringResource(R.string.geometry_motion))
         }
     }
 }
@@ -161,39 +209,66 @@ private fun PalettePicker(
 }
 
 @Composable
-private fun ThemeModePicker(
-    selected: LauncherThemeMode,
-    onSelect: (LauncherThemeMode) -> Unit,
+private fun BackgroundPreview(background: LauncherBackground, monochrome: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier = Modifier
+            .size(width = 40.dp, height = 30.dp)
+            .clip(shape)
+            .background(background.brush(colors, monochrome))
+            .border(1.dp, colors.outlineVariant, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        background.Artwork(width = 30.dp)
+    }
+}
+
+@Composable
+private fun <T> AppearancePicker(
+    @StringRes title: Int,
+    selected: T,
+    options: List<T>,
+    label: (T) -> Int,
+    shapes: ListItemShapes,
+    onSelect: (T) -> Unit,
+    preview: (@Composable (T) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         SegmentedListItem(
             onClick = { expanded = true },
-            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
+            shapes = shapes,
             verticalAlignment = Alignment.CenterVertically,
-            supportingContent = { Text(stringResource(selected.label)) },
+            leadingContent = if (preview != null) {
+                { preview(selected) }
+            } else null,
+            supportingContent = { Text(stringResource(label(selected))) },
             trailingContent = {
                 Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null)
             },
         ) {
-            Text(stringResource(R.string.theme_mode))
+            Text(stringResource(title))
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.widthIn(min = 208.dp),
+            modifier = Modifier.widthIn(min = 208.dp).heightIn(max = 280.dp),
             shape = MaterialTheme.shapes.large,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            LauncherThemeMode.entries.forEachIndexed { index, option ->
+            options.forEachIndexed { index, option ->
                 SelectableDropdownMenuItem(
                     selected = option == selected,
                     onClick = {
                         expanded = false
                         onSelect(option)
                     },
-                    text = { Text(stringResource(option.label)) },
-                    shapes = MenuDefaults.itemShape(index, LauncherThemeMode.entries.size),
+                    text = { Text(stringResource(label(option))) },
+                    shapes = MenuDefaults.itemShape(index, options.size),
+                    leadingIcon = if (preview != null) {
+                        { preview(option) }
+                    } else null,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
