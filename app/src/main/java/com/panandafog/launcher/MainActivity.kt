@@ -1,33 +1,36 @@
 package com.panandafog.launcher
 
-import android.app.UiModeManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentCallbacks
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.Color
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserManager
 import android.provider.Settings
-import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import java.text.Collator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -37,8 +40,22 @@ class MainActivity : ComponentActivity() {
     private var isDefaultHomeRoot by mutableStateOf(false)
     private var showDefaultHomeSuggestion by mutableStateOf(false)
     private var appearance by mutableStateOf(LauncherAppearance())
+    private var systemDark by mutableStateOf(false)
+    // Read the display area's configuration independently of old per-app night mode overrides.
+    private val systemThemeContext by lazy { createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION, null) }
+    private val systemThemeCallbacks = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            systemDark = newConfig.isNightModeActive
+        }
+
+        override fun onLowMemory() = Unit
+    }
     private var searchSession by mutableIntStateOf(0)
+    private val homeRequests = Channel<Unit>(Channel.CONFLATED)
+    private val homeEvents = homeRequests.receiveAsFlow()
     private var refreshJob: Job? = null
+    private var refreshOnResume = false
+    private var launchingApp = false
     private var managingApp = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,19 +65,25 @@ class MainActivity : ComponentActivity() {
             paletteId = preferences.getString(PALETTE, null),
             modeId = preferences.getString(THEME_MODE, null),
             legacyMonochrome = preferences.getBoolean(MONOCHROME_THEME, false),
+            backgroundId = preferences.getString(BACKGROUND, null),
+            geometryMotion = preferences.getBoolean(GEOMETRY_MOTION, false),
+            showIdleSearchInfo = preferences.getBoolean(IDLE_SEARCH_INFO, false),
         )
-        applyThemeMode(appearance.mode)
-        val navigationBarStyle = if (resources.configuration.isNightModeActive) {
-            SystemBarStyle.dark(Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        }
-        enableEdgeToEdge(navigationBarStyle = navigationBarStyle)
+        systemDark = systemThemeContext.resources.configuration.isNightModeActive
+        systemThemeContext.registerComponentCallbacks(systemThemeCallbacks)
+        WindowCompat.enableEdgeToEdge(window)
+        val systemBars = WindowCompat.getInsetsController(window, window.decorView)
         setContent {
-            LauncherTheme(palette = appearance.palette) {
+            val dark = appearance.mode.isDark(systemDark)
+            SideEffect {
+                systemBars.isAppearanceLightStatusBars = !dark
+                systemBars.isAppearanceLightNavigationBars = !dark
+            }
+            LauncherTheme(palette = appearance.palette, dark = dark) {
                 key(searchSession) {
                     LauncherScreen(
                         apps = apps,
+                        homeRequests = homeEvents,
                         onLaunchApp = ::openApp,
                         onAppAction = ::openAppAction,
                         isDefaultHomeRoot = isDefaultHomeRoot,
@@ -78,8 +101,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        window.insetsController?.hide(WindowInsets.Type.ime())
-        searchSession++
+        homeRequests.trySend(Unit)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -87,9 +109,20 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    override fun onStart() {
+        super.onStart()
+        refreshOnResume = true
+    }
+
     override fun onResume() {
         super.onResume()
+        // Delivering a new Home intent may pause and resume an already visible activity.
+        val refresh = refreshOnResume || managingApp
+        refreshOnResume = false
+        launchingApp = false
         managingApp = false
+        if (!refresh) return
+
         val roles = getSystemService(RoleManager::class.java)
         val isDefaultHome = roles?.isRoleHeld(RoleManager.ROLE_HOME) == true
         isDefaultHomeRoot = isDefaultHome && isTaskRoot
@@ -99,13 +132,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && !managingApp) searchSession++
+        if (!isChangingConfigurations && !managingApp) {
+            if (launchingApp) {
+                searchSession++
+            } else {
+                // A system navigation transition can briefly hide the Home screen.
+                homeRequests.trySend(Unit)
+            }
+        }
+        launchingApp = false
+    }
+
+    override fun onDestroy() {
+        systemThemeContext.unregisterComponentCallbacks(systemThemeCallbacks)
+        super.onDestroy()
     }
 
     private fun openHomeSettings() {
         for (action in listOf(Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) {
             try {
                 startActivity(Intent(action))
+                refreshOnResume = true
                 return
             } catch (_: ActivityNotFoundException) {
                 continue
@@ -118,19 +165,17 @@ class MainActivity : ComponentActivity() {
 
     private fun openSystemSettings(): Boolean =
         startAppIntent(Intent(Settings.ACTION_SETTINGS), R.string.system_settings_unavailable)
+            .also { if (it) refreshOnResume = true }
 
     private fun updateAppearance(value: LauncherAppearance) {
-        val previousMode = appearance.mode
         preferences.edit {
             putString(PALETTE, value.palette.id)
             putString(THEME_MODE, value.mode.id)
+            putString(BACKGROUND, value.background.id)
+            putBoolean(GEOMETRY_MOTION, value.geometryMotion)
+            putBoolean(IDLE_SEARCH_INFO, value.showIdleSearchInfo)
         }
         appearance = value
-        if (value.mode != previousMode) applyThemeMode(value.mode)
-    }
-
-    private fun applyThemeMode(mode: LauncherThemeMode) {
-        getSystemService(UiModeManager::class.java)?.setApplicationNightMode(mode.androidMode)
     }
 
     private fun refreshApps() {
@@ -145,6 +190,7 @@ class MainActivity : ComponentActivity() {
                 packageManager.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
                     .filter { it.activityInfo.exported && it.activityInfo.packageName != packageName }
                     .map { info ->
+                        ensureActive()
                         LauncherApp(
                             label = info.loadLabel(packageManager).toString(),
                             packageName = info.activityInfo.packageName,
@@ -162,7 +208,7 @@ class MainActivity : ComponentActivity() {
     private fun openApp(app: LauncherApp): Boolean {
         val launchIntent = Intent.makeMainActivity(app.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        return startAppIntent(launchIntent, R.string.app_unavailable)
+        return startAppIntent(launchIntent, R.string.app_unavailable).also { launchingApp = it }
     }
 
     private fun openAppAction(app: LauncherApp, action: AppAction) {
@@ -198,6 +244,9 @@ class MainActivity : ComponentActivity() {
         const val MONOCHROME_THEME = "monochrome_theme"
         const val PALETTE = "palette"
         const val THEME_MODE = "theme_mode"
+        const val BACKGROUND = "background"
+        const val GEOMETRY_MOTION = "geometry_motion"
+        const val IDLE_SEARCH_INFO = "idle_search_info"
         const val SYSTEM_APP_FLAGS = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
     }
 }

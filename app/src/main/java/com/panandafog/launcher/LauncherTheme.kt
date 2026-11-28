@@ -1,17 +1,20 @@
 package com.panandafog.launcher
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 internal val ResultCornerRadius = 16.dp
+internal val LocalLauncherDarkTheme = compositionLocalOf { false }
 
 private val launcherShapes = Shapes(large = RoundedCornerShape(ResultCornerRadius))
 
@@ -91,12 +94,22 @@ private val monochromeDarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF363636),
 )
 
-@Composable
-internal fun LauncherTheme(palette: LauncherPalette, content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val colors = when (palette) {
+internal fun LauncherPalette.colorScheme(dark: Boolean): ColorScheme =
+    when (this) {
         LauncherPalette.Colorful -> if (dark) darkColors else lightColors
+        LauncherPalette.Ocean -> if (dark) oceanDarkColors else oceanLightColors
+        LauncherPalette.Forest -> if (dark) forestDarkColors else forestLightColors
+        LauncherPalette.Sunset -> if (dark) sunsetDarkColors else sunsetLightColors
         LauncherPalette.Monochrome -> if (dark) monochromeDarkColors else monochromeLightColors
     }
-    MaterialExpressiveTheme(colorScheme = colors, shapes = launcherShapes, content = content)
+
+@Composable
+internal fun LauncherTheme(palette: LauncherPalette, dark: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalLauncherDarkTheme provides dark) {
+        MaterialExpressiveTheme(
+            colorScheme = palette.colorScheme(dark),
+            shapes = launcherShapes,
+            content = content,
+        )
+    }
 }

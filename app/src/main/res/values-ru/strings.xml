@@ -1,6 +1,20 @@
 <resources>
     <string name="search_apps">Найти приложение</string>
-    <string name="search_hint">Поиск</string>
+    <string name="idle_search_info">Анимация в поле поиска</string>
+    <string name="idle_search_info_description">Подсказки и сведения об устройстве в пустом поле поиска</string>
+    <plurals name="idle_search_app_count">
+        <item quantity="one">%1$d приложение</item>
+        <item quantity="few">%1$d приложения</item>
+        <item quantity="many">%1$d приложений</item>
+        <item quantity="other">%1$d приложения</item>
+    </plurals>
+    <string name="idle_search_ram">ОЗУ · %1$s</string>
+    <string name="idle_search_free_storage">%1$s свободно</string>
+    <string name="idle_search_battery_temperature">АКБ · %1$s °C</string>
+    <string name="idle_search_battery_cycles">Циклы АКБ · %1$d</string>
+    <string name="idle_search_charge_time">%1$s до 100%%</string>
+    <string name="idle_search_uptime">Аптайм · %1$s</string>
+    <string name="idle_search_refresh_rate">%1$d Гц</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="no_matching_apps">Приложения не найдены</string>
     <string name="app_unavailable">Не удалось открыть приложение</string>
@@ -14,7 +28,16 @@
     <string name="launcher_settings">Настройки</string>
     <string name="palette">Палитра</string>
     <string name="palette_colorful">Цветная</string>
+    <string name="palette_ocean">Океан</string>
+    <string name="palette_forest">Лес</string>
+    <string name="palette_sunset">Закат</string>
     <string name="palette_monochrome">Чёрно-белая</string>
+    <string name="background">Фон</string>
+    <string name="background_none">Без оформления</string>
+    <string name="background_geometry">Геометрия</string>
+    <string name="background_topography">Топография</string>
+    <string name="geometry_motion">Эффекты движения</string>
+    <string name="geometry_motion_description">Фигуры плывут, вращаются и реагируют на наклон телефона</string>
     <string name="theme_mode">Режим оформления</string>
     <string name="theme_mode_system">Как в системе</string>
     <string name="theme_mode_light">Светлый</string>

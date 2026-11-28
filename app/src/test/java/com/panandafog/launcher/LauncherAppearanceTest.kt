@@ -1,14 +1,68 @@
 package com.panandafog.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherAppearanceTest {
     @Test
+    fun allAppearanceChoicesCanBeRestoredIndependently() {
+        for (palette in LauncherPalette.entries) {
+            for (mode in LauncherThemeMode.entries) {
+                for (background in LauncherBackground.entries) {
+                    assertEquals(
+                        LauncherAppearance(palette, mode, background),
+                        LauncherAppearance.fromPreferences(
+                            palette.id, mode.id, legacyMonochrome = false, backgroundId = background.id,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun existingMonochromePreferenceKeepsItsPalette() {
         val appearance = LauncherAppearance.fromPreferences(null, null, legacyMonochrome = true)
 
-        assertEquals(LauncherAppearance(LauncherPalette.Monochrome, LauncherThemeMode.System), appearance)
+        assertEquals(
+            LauncherAppearance(LauncherPalette.Monochrome, LauncherThemeMode.System, LauncherBackground.None),
+            appearance,
+        )
+    }
+
+    @Test
+    fun existingAppearanceKeepsItsBackgroundWhenUpgrading() {
+        for (palette in LauncherPalette.entries) {
+            val appearance = LauncherAppearance.fromPreferences(palette.id, "dark", legacyMonochrome = false)
+            val expected = if (palette.monochrome) LauncherBackground.None else LauncherBackground.Geometry
+
+            assertEquals(expected, appearance.background)
+        }
+    }
+
+    @Test
+    fun geometryMotionIsRestoredIndependentlyOfTheSelectedBackground() {
+        for (background in LauncherBackground.entries) {
+            val enabled = LauncherAppearance.fromPreferences(
+                "monochrome", "dark", legacyMonochrome = false, backgroundId = background.id,
+                geometryMotion = true,
+            )
+
+            assertEquals(LauncherAppearance(LauncherPalette.Monochrome, LauncherThemeMode.Dark, background, true), enabled)
+        }
+    }
+
+    @Test
+    fun idleSearchInfoIsOptInForExistingPreferences() {
+        val existing = LauncherAppearance.fromPreferences(null, null, legacyMonochrome = false)
+        val enabled = LauncherAppearance.fromPreferences(
+            null, null, legacyMonochrome = false, showIdleSearchInfo = true,
+        )
+
+        assertFalse(existing.showIdleSearchInfo)
+        assertTrue(enabled.showIdleSearchInfo)
     }
 
     @Test
@@ -16,6 +70,15 @@ class LauncherAppearanceTest {
         val appearance = LauncherAppearance.fromPreferences("colorful", "dark", legacyMonochrome = true)
 
         assertEquals(LauncherAppearance(LauncherPalette.Colorful, LauncherThemeMode.Dark), appearance)
+    }
+
+    @Test
+    fun launcherThemeModeResolvesAgainstSystemTheme() {
+        for (systemDark in listOf(false, true)) {
+            assertEquals(systemDark, LauncherThemeMode.System.isDark(systemDark))
+            assertFalse(LauncherThemeMode.Light.isDark(systemDark))
+            assertTrue(LauncherThemeMode.Dark.isDark(systemDark))
+        }
     }
 
     @Test

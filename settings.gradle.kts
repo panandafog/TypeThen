@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SomeLauncher"
+rootProject.name = "TypeThen"
 include(":app")
