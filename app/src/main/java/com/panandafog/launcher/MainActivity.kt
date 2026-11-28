@@ -1,0 +1,203 @@
+package com.panandafog.launcher
+
+import android.app.UiModeManager
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.os.UserManager
+import android.provider.Settings
+import android.view.WindowInsets
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
+import java.text.Collator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    private val preferences by lazy { getSharedPreferences("launcher_preferences", MODE_PRIVATE) }
+    private var apps by mutableStateOf<List<LauncherApp>?>(null)
+    private var isDefaultHomeRoot by mutableStateOf(false)
+    private var showDefaultHomeSuggestion by mutableStateOf(false)
+    private var appearance by mutableStateOf(LauncherAppearance())
+    private var searchSession by mutableIntStateOf(0)
+    private var refreshJob: Job? = null
+    private var managingApp = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        searchSession = savedInstanceState?.getInt(SEARCH_SESSION) ?: 0
+        appearance = LauncherAppearance.fromPreferences(
+            paletteId = preferences.getString(PALETTE, null),
+            modeId = preferences.getString(THEME_MODE, null),
+            legacyMonochrome = preferences.getBoolean(MONOCHROME_THEME, false),
+        )
+        applyThemeMode(appearance.mode)
+        val navigationBarStyle = if (resources.configuration.isNightModeActive) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(navigationBarStyle = navigationBarStyle)
+        setContent {
+            LauncherTheme(palette = appearance.palette) {
+                key(searchSession) {
+                    LauncherScreen(
+                        apps = apps,
+                        onLaunchApp = ::openApp,
+                        onAppAction = ::openAppAction,
+                        isDefaultHomeRoot = isDefaultHomeRoot,
+                        showDefaultHomeSuggestion = showDefaultHomeSuggestion,
+                        onChooseDefaultHome = ::openHomeSettings,
+                        appearance = appearance,
+                        onAppearanceChange = ::updateAppearance,
+                        onOpenSystemSettings = ::openSystemSettings,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        window.insetsController?.hide(WindowInsets.Type.ime())
+        searchSession++
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(SEARCH_SESSION, searchSession)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        managingApp = false
+        val roles = getSystemService(RoleManager::class.java)
+        val isDefaultHome = roles?.isRoleHeld(RoleManager.ROLE_HOME) == true
+        isDefaultHomeRoot = isDefaultHome && isTaskRoot
+        showDefaultHomeSuggestion = !isDefaultHome && roles?.isRoleAvailable(RoleManager.ROLE_HOME) == true
+        refreshApps()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !managingApp) searchSession++
+    }
+
+    private fun openHomeSettings() {
+        for (action in listOf(Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (_: ActivityNotFoundException) {
+                continue
+            } catch (_: SecurityException) {
+                continue
+            }
+        }
+        Toast.makeText(this, R.string.home_settings_unavailable, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openSystemSettings(): Boolean =
+        startAppIntent(Intent(Settings.ACTION_SETTINGS), R.string.system_settings_unavailable)
+
+    private fun updateAppearance(value: LauncherAppearance) {
+        val previousMode = appearance.mode
+        preferences.edit {
+            putString(PALETTE, value.palette.id)
+            putString(THEME_MODE, value.mode.id)
+        }
+        appearance = value
+        if (value.mode != previousMode) applyThemeMode(value.mode)
+    }
+
+    private fun applyThemeMode(mode: LauncherThemeMode) {
+        getSystemService(UiModeManager::class.java)?.setApplicationNightMode(mode.androidMode)
+    }
+
+    private fun refreshApps() {
+        val locale = resources.configuration.locales[0]
+        val uninstallAllowed = getSystemService(UserManager::class.java)
+            ?.hasUserRestriction(UserManager.DISALLOW_UNINSTALL_APPS) == false
+        refreshJob?.cancel()
+        refreshJob = lifecycleScope.launch {
+            apps = withContext(Dispatchers.IO) {
+                val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val collator = Collator.getInstance(locale)
+                packageManager.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
+                    .filter { it.activityInfo.exported && it.activityInfo.packageName != packageName }
+                    .map { info ->
+                        LauncherApp(
+                            label = info.loadLabel(packageManager).toString(),
+                            packageName = info.activityInfo.packageName,
+                            activityName = info.activityInfo.name,
+                            canUninstall = uninstallAllowed &&
+                                (info.activityInfo.applicationInfo.flags and SYSTEM_APP_FLAGS) == 0,
+                        )
+                    }
+                    .distinctBy { it.key }
+                    .sortedWith { first, second -> collator.compare(first.label, second.label) }
+            }
+        }
+    }
+
+    private fun openApp(app: LauncherApp): Boolean {
+        val launchIntent = Intent.makeMainActivity(app.component)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        return startAppIntent(launchIntent, R.string.app_unavailable)
+    }
+
+    private fun openAppAction(app: LauncherApp, action: AppAction) {
+        val packageUri = Uri.fromParts("package", app.packageName, null)
+        val intent = when (action) {
+            AppAction.Details -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+            AppAction.Notifications -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName)
+            AppAction.Uninstall -> {
+                if (!app.canUninstall) return
+                Intent(Intent.ACTION_DELETE, packageUri)
+            }
+        }
+        managingApp = startAppIntent(intent, R.string.app_action_unavailable)
+    }
+
+    private fun startAppIntent(intent: Intent, @StringRes errorMessage: Int): Boolean {
+        try {
+            startActivity(intent)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            // Some devices don't provide every app management screen.
+        } catch (_: SecurityException) {
+            // A device policy can block launching an app or opening its settings.
+        }
+        Toast.makeText(this, errorMessage, Toast.LENGTH_SHORT).show()
+        refreshApps()
+        return false
+    }
+
+    private companion object {
+        const val SEARCH_SESSION = "search_session"
+        const val MONOCHROME_THEME = "monochrome_theme"
+        const val PALETTE = "palette"
+        const val THEME_MODE = "theme_mode"
+        const val SYSTEM_APP_FLAGS = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+    }
+}

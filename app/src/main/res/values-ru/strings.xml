@@ -1,0 +1,24 @@
+<resources>
+    <string name="search_apps">Найти приложение</string>
+    <string name="search_hint">Поиск</string>
+    <string name="clear_search">Очистить поиск</string>
+    <string name="no_matching_apps">Приложения не найдены</string>
+    <string name="app_unavailable">Не удалось открыть приложение</string>
+    <string name="app_actions">Действия для приложения «%1$s»</string>
+    <string name="app_details">О приложении</string>
+    <string name="app_notifications">Уведомления</string>
+    <string name="app_uninstall">Удалить приложение</string>
+    <string name="app_action_unavailable">Не удалось выполнить действие</string>
+    <string name="choose_default_home">Сделать лаунчером по умолчанию</string>
+    <string name="home_settings_unavailable">Не удалось открыть настройки приложений по умолчанию</string>
+    <string name="launcher_settings">Настройки</string>
+    <string name="palette">Палитра</string>
+    <string name="palette_colorful">Цветная</string>
+    <string name="palette_monochrome">Чёрно-белая</string>
+    <string name="theme_mode">Режим оформления</string>
+    <string name="theme_mode_system">Как в системе</string>
+    <string name="theme_mode_light">Светлый</string>
+    <string name="theme_mode_dark">Тёмный</string>
+    <string name="system_settings">Настройки Android</string>
+    <string name="system_settings_unavailable">Не удалось открыть настройки Android</string>
+</resources>

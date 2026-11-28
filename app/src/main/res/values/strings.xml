@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name" translatable="false">SomeLauncher</string>
+    <string name="search_apps">Find an app</string>
+    <string name="search_hint">Search apps</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_matching_apps">No matching apps</string>
+    <string name="app_unavailable">This app can’t be opened</string>
+    <string name="app_actions">Actions for %1$s</string>
+    <string name="app_details">App info</string>
+    <string name="app_notifications">Notifications</string>
+    <string name="app_uninstall">Uninstall</string>
+    <string name="app_action_unavailable">This app action isn’t available</string>
+    <string name="choose_default_home">Set as default launcher</string>
+    <string name="home_settings_unavailable">Can’t open default app settings</string>
+    <string name="launcher_settings">Settings</string>
+    <string name="palette">Color palette</string>
+    <string name="palette_colorful">Colorful</string>
+    <string name="palette_monochrome">Black and white</string>
+    <string name="theme_mode">Theme mode</string>
+    <string name="theme_mode_system">Follow system</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="system_settings">Android settings</string>
+    <string name="system_settings_unavailable">Can’t open Android settings</string>
+</resources>
