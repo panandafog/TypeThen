@@ -5,6 +5,18 @@ import org.junit.Test
 
 class LauncherAppearanceTest {
     @Test
+    fun everyPaletteCanBeRestoredIndependentlyOfTheThemeMode() {
+        for (palette in LauncherPalette.entries) {
+            for (mode in LauncherThemeMode.entries) {
+                assertEquals(
+                    LauncherAppearance(palette, mode),
+                    LauncherAppearance.fromPreferences(palette.id, mode.id, legacyMonochrome = false),
+                )
+            }
+        }
+    }
+
+    @Test
     fun existingMonochromePreferenceKeepsItsPalette() {
         val appearance = LauncherAppearance.fromPreferences(null, null, legacyMonochrome = true)
 

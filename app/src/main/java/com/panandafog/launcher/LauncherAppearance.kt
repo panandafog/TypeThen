@@ -9,6 +9,9 @@ internal enum class LauncherPalette(
     val monochrome: Boolean = false,
 ) {
     Colorful("colorful", R.string.palette_colorful),
+    Ocean("ocean", R.string.palette_ocean),
+    Forest("forest", R.string.palette_forest),
+    Sunset("sunset", R.string.palette_sunset),
     Monochrome("monochrome", R.string.palette_monochrome, monochrome = true),
 }
 

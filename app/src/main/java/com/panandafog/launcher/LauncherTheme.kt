@@ -96,6 +96,9 @@ internal fun LauncherTheme(palette: LauncherPalette, content: @Composable () -> 
     val dark = isSystemInDarkTheme()
     val colors = when (palette) {
         LauncherPalette.Colorful -> if (dark) darkColors else lightColors
+        LauncherPalette.Ocean -> if (dark) oceanDarkColors else oceanLightColors
+        LauncherPalette.Forest -> if (dark) forestDarkColors else forestLightColors
+        LauncherPalette.Sunset -> if (dark) sunsetDarkColors else sunsetLightColors
         LauncherPalette.Monochrome -> if (dark) monochromeDarkColors else monochromeLightColors
     }
     MaterialExpressiveTheme(colorScheme = colors, shapes = launcherShapes, content = content)

@@ -14,6 +14,9 @@
     <string name="launcher_settings">Настройки</string>
     <string name="palette">Палитра</string>
     <string name="palette_colorful">Цветная</string>
+    <string name="palette_ocean">Океан</string>
+    <string name="palette_forest">Лес</string>
+    <string name="palette_sunset">Закат</string>
     <string name="palette_monochrome">Чёрно-белая</string>
     <string name="theme_mode">Режим оформления</string>
     <string name="theme_mode_system">Как в системе</string>
