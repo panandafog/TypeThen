@@ -2,12 +2,20 @@
     <string name="app_name" translatable="false">TypeThen</string>
     <string name="search_apps">Find an app</string>
     <string name="idle_search_info">Search field animation</string>
-    <string name="idle_search_info_description">Show an ellipsis, app count, and RAM usage while the search field is idle</string>
+    <string name="idle_search_info_description">Show rotating hints and device info in the empty search field</string>
     <plurals name="idle_search_app_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
     </plurals>
     <string name="idle_search_ram">RAM · %1$s</string>
+    <string name="idle_search_free_storage">%1$s free</string>
+    <string name="idle_search_battery_temperature">Battery %1$s °C</string>
+    <string name="idle_search_battery_cycles">Cycles · %1$d</string>
+    <string name="idle_search_charge_time">%1$s to full</string>
+    <string name="idle_search_uptime">Uptime · %1$s</string>
+    <string name="idle_search_resolution" translatable="false">%1$d×%2$d</string>
+    <string name="idle_search_refresh_rate">%1$d Hz</string>
+    <string name="idle_search_android_version" translatable="false">Android %1$s</string>
     <string name="clear_search">Clear search</string>
     <string name="no_matching_apps">No matching apps</string>
     <string name="app_unavailable">This app can’t be opened</string>

@@ -1,7 +1,7 @@
 <resources>
     <string name="search_apps">Найти приложение</string>
     <string name="idle_search_info">Анимация в поле поиска</string>
-    <string name="idle_search_info_description">Многоточие, число приложений и занятая память в пустом поле поиска</string>
+    <string name="idle_search_info_description">Подсказки и сведения об устройстве в пустом поле поиска</string>
     <plurals name="idle_search_app_count">
         <item quantity="one">%1$d приложение</item>
         <item quantity="few">%1$d приложения</item>
@@ -9,6 +9,12 @@
         <item quantity="other">%1$d приложения</item>
     </plurals>
     <string name="idle_search_ram">ОЗУ · %1$s</string>
+    <string name="idle_search_free_storage">%1$s свободно</string>
+    <string name="idle_search_battery_temperature">АКБ · %1$s °C</string>
+    <string name="idle_search_battery_cycles">Циклы АКБ · %1$d</string>
+    <string name="idle_search_charge_time">%1$s до 100%%</string>
+    <string name="idle_search_uptime">Аптайм · %1$s</string>
+    <string name="idle_search_refresh_rate">%1$d Гц</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="no_matching_apps">Приложения не найдены</string>
     <string name="app_unavailable">Не удалось открыть приложение</string>
