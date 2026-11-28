@@ -8,10 +8,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 internal val ResultCornerRadius = 16.dp
+internal val LocalLauncherDarkTheme = compositionLocalOf { false }
 
 private val launcherShapes = Shapes(large = RoundedCornerShape(ResultCornerRadius))
 
@@ -102,9 +105,11 @@ internal fun LauncherPalette.colorScheme(dark: Boolean): ColorScheme =
 
 @Composable
 internal fun LauncherTheme(palette: LauncherPalette, dark: Boolean, content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
-        colorScheme = palette.colorScheme(dark),
-        shapes = launcherShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalLauncherDarkTheme provides dark) {
+        MaterialExpressiveTheme(
+            colorScheme = palette.colorScheme(dark),
+            shapes = launcherShapes,
+            content = content,
+        )
+    }
 }

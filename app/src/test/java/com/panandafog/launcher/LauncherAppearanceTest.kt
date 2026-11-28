@@ -73,6 +73,15 @@ class LauncherAppearanceTest {
     }
 
     @Test
+    fun launcherThemeModeResolvesAgainstSystemTheme() {
+        for (systemDark in listOf(false, true)) {
+            assertEquals(systemDark, LauncherThemeMode.System.isDark(systemDark))
+            assertFalse(LauncherThemeMode.Light.isDark(systemDark))
+            assertTrue(LauncherThemeMode.Dark.isDark(systemDark))
+        }
+    }
+
+    @Test
     fun unknownPaletteFallsBackWithoutResettingTheMode() {
         val appearance = LauncherAppearance.fromPreferences("future_palette", "light", legacyMonochrome = false)
 

@@ -12,26 +12,20 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -163,23 +157,13 @@ internal fun LauncherScreen(
                 animationSpec = motion.fastEffectsSpec(),
                 label = "Artwork opacity",
             )
-            BoxWithConstraints(
+            background.Artwork(
                 modifier = Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = artworkOpacity.value }
-                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-            ) {
-                val artworkWidthFraction = if (appearance.geometryMotion) 0.86f else 0.94f
-                val artworkSize = minOf(maxWidth * artworkWidthFraction, maxHeight * 0.55f, 456.dp)
-                background.Artwork(
-                    width = artworkSize,
-                    motionEnabled = appearance.geometryMotion,
-                    motionActive = idle && !settingsOpen,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .offset(y = -maxHeight * 0.08f),
-                )
-            }
+                    .graphicsLayer { alpha = artworkOpacity.value },
+                motionEnabled = appearance.geometryMotion,
+                motionActive = idle && !settingsOpen,
+            )
         }
 
         Column(
@@ -336,7 +320,7 @@ private fun SearchField(
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val searchLabel = stringResource(R.string.search_apps)
-    val hintColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+    val hintColor = if (LocalLauncherDarkTheme.current) Color.Black else Color.White
     val mergeProgress = animateFloatAsState(
         targetValue = if (focused || state.text.isNotEmpty()) 1f else 0f,
         animationSpec = motion.fastSpatialSpec(),

@@ -2,9 +2,15 @@ package com.panandafog.launcher
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -27,7 +33,7 @@ import kotlin.random.Random
 
 internal fun LauncherBackground.brush(colors: ColorScheme, monochrome: Boolean): Brush =
     when (this) {
-        LauncherBackground.None -> SolidColor(colors.surface)
+        LauncherBackground.None, LauncherBackground.Topography -> SolidColor(colors.surface)
         LauncherBackground.Geometry -> if (monochrome) {
             SolidColor(colors.surface)
         } else {
@@ -35,62 +41,88 @@ internal fun LauncherBackground.brush(colors: ColorScheme, monochrome: Boolean):
         }
     }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LauncherBackground.Artwork(
-    width: Dp,
     modifier: Modifier = Modifier,
+    preview: Boolean = false,
     motionEnabled: Boolean = false,
     motionActive: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
     when (this) {
         LauncherBackground.None -> Unit
-        LauncherBackground.Geometry -> Box(modifier.size(width = width, height = width * 0.77f)) {
-            val layout = if (motionEnabled) {
-                val seed = rememberSaveable { Random.nextInt() }
-                remember(seed) { geometryLayout(seed) }
-            } else staticLayout
-            val motion = if (motionEnabled) {
-                val lifecycleState = LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-                rememberGeometryMotion(
-                    active = motionActive && lifecycleState.value.isAtLeast(Lifecycle.State.STARTED),
+        LauncherBackground.Topography -> TopographyArtwork(modifier, preview)
+        LauncherBackground.Geometry -> if (preview) {
+            GeometryArtwork(width = 30.dp, modifier = modifier, motionEnabled = false, motionActive = false)
+        } else {
+            BoxWithConstraints(
+                modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+            ) {
+                val widthFraction = if (motionEnabled) 0.86f else 0.94f
+                val width = minOf(maxWidth * widthFraction, maxHeight * 0.55f, 456.dp)
+                GeometryArtwork(
+                    width = width,
+                    modifier = Modifier.align(Alignment.Center).offset(y = -maxHeight * 0.08f),
+                    motionEnabled = motionEnabled,
+                    motionActive = motionActive,
                 )
-            } else null
-            Spacer(
-                Modifier
-                    .align(Alignment.Center)
-                    .offset(x = width * layout.flower.x, y = width * layout.flower.y)
-                    .size(width * 0.70f)
-                    .moveGeometry(motion, depth = minOf(width * 0.05f, 15.dp), phaseOffset = 0f, rockDegrees = 10f)
-                    .rotate(layout.flower.rotation)
-                    .background(colors.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
-            )
-            Spacer(
-                Modifier
-                    .align(Alignment.Center)
-                    .offset(x = width * layout.clover.x, y = width * layout.clover.y)
-                    .size(width * 0.29f)
-                    .moveGeometry(
-                        motion,
-                        depth = minOf(width * 0.07f, 22.dp),
-                        phaseOffset = 2.1f,
-                        rockDegrees = 6f,
-                        turnsPerCycle = 1,
-                    )
-                    .rotate(layout.clover.rotation)
-                    .background(colors.tertiaryContainer, MaterialShapes.Clover4Leaf.toShape()),
-            )
-            Spacer(
-                Modifier
-                    .align(Alignment.Center)
-                    .offset(x = width * layout.pill.x, y = width * layout.pill.y)
-                    .size(width * 0.36f)
-                    .moveGeometry(motion, depth = minOf(width * 0.08f, 25.dp), phaseOffset = 4.2f, rockDegrees = 21f)
-                    .rotate(layout.pill.rotation)
-                    .background(colors.secondaryContainer, MaterialShapes.Pill.toShape()),
-            )
+            }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GeometryArtwork(
+    width: Dp,
+    modifier: Modifier,
+    motionEnabled: Boolean,
+    motionActive: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.size(width = width, height = width * 0.77f)) {
+        val layout = if (motionEnabled) {
+            val seed = rememberSaveable { Random.nextInt() }
+            remember(seed) { geometryLayout(seed) }
+        } else staticLayout
+        val motion = if (motionEnabled) {
+            val lifecycleState = LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+            rememberGeometryMotion(
+                active = motionActive && lifecycleState.value.isAtLeast(Lifecycle.State.STARTED),
+            )
+        } else null
+        Spacer(
+            Modifier
+                .align(Alignment.Center)
+                .offset(x = width * layout.flower.x, y = width * layout.flower.y)
+                .size(width * 0.70f)
+                .moveGeometry(motion, depth = minOf(width * 0.05f, 15.dp), phaseOffset = 0f, rockDegrees = 10f)
+                .rotate(layout.flower.rotation)
+                .background(colors.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+        )
+        Spacer(
+            Modifier
+                .align(Alignment.Center)
+                .offset(x = width * layout.clover.x, y = width * layout.clover.y)
+                .size(width * 0.29f)
+                .moveGeometry(
+                    motion,
+                    depth = minOf(width * 0.07f, 22.dp),
+                    phaseOffset = 2.1f,
+                    rockDegrees = 6f,
+                    turnsPerCycle = 1,
+                )
+                .rotate(layout.clover.rotation)
+                .background(colors.tertiaryContainer, MaterialShapes.Clover4Leaf.toShape()),
+        )
+        Spacer(
+            Modifier
+                .align(Alignment.Center)
+                .offset(x = width * layout.pill.x, y = width * layout.pill.y)
+                .size(width * 0.36f)
+                .moveGeometry(motion, depth = minOf(width * 0.08f, 25.dp), phaseOffset = 4.2f, rockDegrees = 21f)
+                .rotate(layout.pill.rotation)
+                .background(colors.secondaryContainer, MaterialShapes.Pill.toShape()),
+        )
     }
 }
 

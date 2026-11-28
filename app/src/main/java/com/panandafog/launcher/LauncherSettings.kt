@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -185,7 +184,7 @@ private fun PalettePicker(
     onSelect: (LauncherPalette) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dark = isSystemInDarkTheme()
+    val dark = LocalLauncherDarkTheme.current
     val shape = MaterialTheme.shapes.large
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -262,7 +261,7 @@ private fun BackgroundPreview(background: LauncherBackground, monochrome: Boolea
             .border(1.dp, colors.outlineVariant, shape),
         contentAlignment = Alignment.Center,
     ) {
-        background.Artwork(width = 30.dp)
+        background.Artwork(preview = true)
     }
 }
 

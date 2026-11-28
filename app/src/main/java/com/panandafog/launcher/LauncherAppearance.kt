@@ -1,6 +1,5 @@
 package com.panandafog.launcher
 
-import android.app.UiModeManager
 import androidx.annotation.StringRes
 
 internal enum class LauncherPalette(
@@ -18,12 +17,16 @@ internal enum class LauncherPalette(
 internal enum class LauncherThemeMode(
     val id: String,
     @get:StringRes val label: Int,
-    val androidMode: Int,
 ) {
-    // For an app-local night mode, AUTO clears the forced configuration.
-    System("system", R.string.theme_mode_system, UiModeManager.MODE_NIGHT_AUTO),
-    Light("light", R.string.theme_mode_light, UiModeManager.MODE_NIGHT_NO),
-    Dark("dark", R.string.theme_mode_dark, UiModeManager.MODE_NIGHT_YES),
+    System("system", R.string.theme_mode_system),
+    Light("light", R.string.theme_mode_light),
+    Dark("dark", R.string.theme_mode_dark);
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        System -> systemDark
+        Light -> false
+        Dark -> true
+    }
 }
 
 internal enum class LauncherBackground(
@@ -32,6 +35,7 @@ internal enum class LauncherBackground(
 ) {
     None("none", R.string.background_none),
     Geometry("geometry", R.string.background_geometry),
+    Topography("topography", R.string.background_topography),
 }
 
 internal data class LauncherAppearance(

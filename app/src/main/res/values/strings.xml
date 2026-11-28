@@ -36,6 +36,7 @@
     <string name="background">Background</string>
     <string name="background_none">Plain</string>
     <string name="background_geometry">Geometry</string>
+    <string name="background_topography">Topography</string>
     <string name="geometry_motion">Motion effects</string>
     <string name="geometry_motion_description">Shapes drift, turn, and respond to tilting your phone</string>
     <string name="theme_mode">Theme mode</string>
