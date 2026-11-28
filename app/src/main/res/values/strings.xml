@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name" translatable="false">SomeLauncher</string>
+    <string name="app_name" translatable="false">TypeThen</string>
     <string name="search_apps">Find an app</string>
-    <string name="search_hint">Search apps</string>
+    <string name="search_hint">A few letters…</string>
     <string name="clear_search">Clear search</string>
     <string name="no_matching_apps">No matching apps</string>
     <string name="app_unavailable">This app can’t be opened</string>
