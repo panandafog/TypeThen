@@ -1,6 +1,11 @@
 package com.panandafog.launcher
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -92,22 +97,40 @@ internal fun LauncherSettings(
                     onSelect = { onAppearanceChange(appearance.copy(mode = it)) },
                 )
             }
-            if (appearance.background == LauncherBackground.Geometry) {
-                GeometrySettings(
-                    motionEnabled = appearance.geometryMotion,
-                    onMotionChange = { onAppearanceChange(appearance.copy(geometryMotion = it)) },
-                )
+            Column {
+                AnimatedSettingsSection(visible = appearance.background == LauncherBackground.Geometry) {
+                    GeometrySettings(
+                        motionEnabled = appearance.geometryMotion,
+                        onMotionChange = { onAppearanceChange(appearance.copy(geometryMotion = it)) },
+                    )
+                }
+                SegmentedListItem(
+                    onClick = onOpenSystemSettings,
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    verticalAlignment = Alignment.CenterVertically,
+                    leadingContent = {
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = null)
+                    },
+                ) {
+                    Text(stringResource(R.string.system_settings))
+                }
             }
-            SegmentedListItem(
-                onClick = onOpenSystemSettings,
-                shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                verticalAlignment = Alignment.CenterVertically,
-                leadingContent = {
-                    Icon(painterResource(R.drawable.ic_settings), contentDescription = null)
-                },
-            ) {
-                Text(stringResource(R.string.system_settings))
-            }
+        }
+    }
+}
+
+@Composable
+private fun AnimatedSettingsSection(visible: Boolean, content: @Composable () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) +
+            fadeIn(motion.defaultEffectsSpec()),
+        exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top) +
+            fadeOut(motion.defaultEffectsSpec()),
+    ) {
+        Box(Modifier.padding(bottom = 16.dp)) {
+            content()
         }
     }
 }
