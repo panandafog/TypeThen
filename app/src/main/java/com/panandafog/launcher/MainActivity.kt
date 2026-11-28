@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.UserManager
 import android.provider.Settings
-import android.view.WindowInsets
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,6 +27,9 @@ import androidx.lifecycle.lifecycleScope
 import java.text.Collator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -38,7 +40,10 @@ class MainActivity : ComponentActivity() {
     private var showDefaultHomeSuggestion by mutableStateOf(false)
     private var appearance by mutableStateOf(LauncherAppearance())
     private var searchSession by mutableIntStateOf(0)
+    private val homeRequests = Channel<Unit>(Channel.CONFLATED)
+    private val homeEvents = homeRequests.receiveAsFlow()
     private var refreshJob: Job? = null
+    private var refreshOnResume = false
     private var managingApp = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +55,7 @@ class MainActivity : ComponentActivity() {
             legacyMonochrome = preferences.getBoolean(MONOCHROME_THEME, false),
             backgroundId = preferences.getString(BACKGROUND, null),
             geometryMotion = preferences.getBoolean(GEOMETRY_MOTION, false),
+            showIdleSearchInfo = preferences.getBoolean(IDLE_SEARCH_INFO, false),
         )
         applyThemeMode(appearance.mode)
         WindowCompat.enableEdgeToEdge(window)
@@ -64,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 key(searchSession) {
                     LauncherScreen(
                         apps = apps,
+                        homeRequests = homeEvents,
                         onLaunchApp = ::openApp,
                         onAppAction = ::openAppAction,
                         isDefaultHomeRoot = isDefaultHomeRoot,
@@ -81,8 +88,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        window.insetsController?.hide(WindowInsets.Type.ime())
-        searchSession++
+        homeRequests.trySend(Unit)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -90,9 +96,19 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    override fun onStart() {
+        super.onStart()
+        refreshOnResume = true
+    }
+
     override fun onResume() {
         super.onResume()
+        // Delivering a new Home intent may pause and resume an already visible activity.
+        val refresh = refreshOnResume || managingApp
+        refreshOnResume = false
         managingApp = false
+        if (!refresh) return
+
         val roles = getSystemService(RoleManager::class.java)
         val isDefaultHome = roles?.isRoleHeld(RoleManager.ROLE_HOME) == true
         isDefaultHomeRoot = isDefaultHome && isTaskRoot
@@ -109,6 +125,7 @@ class MainActivity : ComponentActivity() {
         for (action in listOf(Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) {
             try {
                 startActivity(Intent(action))
+                refreshOnResume = true
                 return
             } catch (_: ActivityNotFoundException) {
                 continue
@@ -121,6 +138,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openSystemSettings(): Boolean =
         startAppIntent(Intent(Settings.ACTION_SETTINGS), R.string.system_settings_unavailable)
+            .also { if (it) refreshOnResume = true }
 
     private fun updateAppearance(value: LauncherAppearance) {
         val previousMode = appearance.mode
@@ -129,6 +147,7 @@ class MainActivity : ComponentActivity() {
             putString(THEME_MODE, value.mode.id)
             putString(BACKGROUND, value.background.id)
             putBoolean(GEOMETRY_MOTION, value.geometryMotion)
+            putBoolean(IDLE_SEARCH_INFO, value.showIdleSearchInfo)
         }
         appearance = value
         if (value.mode != previousMode) applyThemeMode(value.mode)
@@ -150,6 +169,7 @@ class MainActivity : ComponentActivity() {
                 packageManager.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0))
                     .filter { it.activityInfo.exported && it.activityInfo.packageName != packageName }
                     .map { info ->
+                        ensureActive()
                         LauncherApp(
                             label = info.loadLabel(packageManager).toString(),
                             packageName = info.activityInfo.packageName,
@@ -205,6 +225,7 @@ class MainActivity : ComponentActivity() {
         const val THEME_MODE = "theme_mode"
         const val BACKGROUND = "background"
         const val GEOMETRY_MOTION = "geometry_motion"
+        const val IDLE_SEARCH_INFO = "idle_search_info"
         const val SYSTEM_APP_FLAGS = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
     }
 }

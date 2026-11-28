@@ -53,7 +53,9 @@ internal fun LauncherBackground.Artwork(
             } else staticLayout
             val motion = if (motionEnabled) {
                 val lifecycleState = LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-                rememberGeometryMotion(active = motionActive && lifecycleState.value == Lifecycle.State.RESUMED)
+                rememberGeometryMotion(
+                    active = motionActive && lifecycleState.value.isAtLeast(Lifecycle.State.STARTED),
+                )
             } else null
             Spacer(
                 Modifier

@@ -1,6 +1,8 @@
 package com.panandafog.launcher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherAppearanceTest {
@@ -50,6 +52,17 @@ class LauncherAppearanceTest {
 
             assertEquals(LauncherAppearance(LauncherPalette.Monochrome, LauncherThemeMode.Dark, background, true), enabled)
         }
+    }
+
+    @Test
+    fun idleSearchInfoIsOptInForExistingPreferences() {
+        val existing = LauncherAppearance.fromPreferences(null, null, legacyMonochrome = false)
+        val enabled = LauncherAppearance.fromPreferences(
+            null, null, legacyMonochrome = false, showIdleSearchInfo = true,
+        )
+
+        assertFalse(existing.showIdleSearchInfo)
+        assertTrue(enabled.showIdleSearchInfo)
     }
 
     @Test

@@ -104,15 +104,23 @@ internal fun LauncherSettings(
                         onMotionChange = { onAppearanceChange(appearance.copy(geometryMotion = it)) },
                     )
                 }
-                SegmentedListItem(
-                    onClick = onOpenSystemSettings,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    verticalAlignment = Alignment.CenterVertically,
-                    leadingContent = {
-                        Icon(painterResource(R.drawable.ic_settings), contentDescription = null)
-                    },
-                ) {
-                    Text(stringResource(R.string.system_settings))
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SettingsSwitch(
+                        title = R.string.idle_search_info,
+                        description = R.string.idle_search_info_description,
+                        checked = appearance.showIdleSearchInfo,
+                        onCheckedChange = { onAppearanceChange(appearance.copy(showIdleSearchInfo = it)) },
+                    )
+                    SegmentedListItem(
+                        onClick = onOpenSystemSettings,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        verticalAlignment = Alignment.CenterVertically,
+                        leadingContent = {
+                            Icon(painterResource(R.drawable.ic_settings), contentDescription = null)
+                        },
+                    ) {
+                        Text(stringResource(R.string.system_settings))
+                    }
                 }
             }
         }
@@ -143,19 +151,30 @@ private fun GeometrySettings(motionEnabled: Boolean, onMotionChange: (Boolean) -
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
         )
-        SegmentedListItem(
-            shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-            modifier = Modifier.toggleable(
-                value = motionEnabled,
-                role = Role.Switch,
-                onValueChange = onMotionChange,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            supportingContent = { Text(stringResource(R.string.geometry_motion_description)) },
-            trailingContent = { Switch(checked = motionEnabled, onCheckedChange = null) },
-        ) {
-            Text(stringResource(R.string.geometry_motion))
-        }
+        SettingsSwitch(
+            title = R.string.geometry_motion,
+            description = R.string.geometry_motion_description,
+            checked = motionEnabled,
+            onCheckedChange = onMotionChange,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitch(
+    @StringRes title: Int,
+    @StringRes description: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        supportingContent = { Text(stringResource(description)) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    ) {
+        Text(stringResource(title))
     }
 }
 

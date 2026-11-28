@@ -3,8 +3,6 @@ package com.panandafog.launcher
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -14,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -58,6 +56,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,8 +64,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -76,14 +82,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.flow.Flow
+
+private val SearchButtonWidth = 68.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LauncherScreen(
     apps: List<LauncherApp>?,
+    homeRequests: Flow<Unit>,
     onLaunchApp: (LauncherApp) -> Boolean,
     onAppAction: (LauncherApp, AppAction) -> Unit,
     isDefaultHomeRoot: Boolean,
@@ -107,7 +118,8 @@ internal fun LauncherScreen(
     val focused by searchInteractions.collectIsFocusedAsState()
     val hasQuery = query.isNotBlank()
     val keyboardVisible = WindowInsets.isImeVisible
-    val idle = query.isEmpty() && !keyboardVisible
+    var wasKeyboardVisible by remember { mutableStateOf(keyboardVisible) }
+    val idle = query.isEmpty() && !focused && !keyboardVisible
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val background = appearance.background
@@ -119,8 +131,25 @@ internal fun LauncherScreen(
         focusManager.clearFocus()
     }
 
+    LaunchedEffect(homeRequests, search, focusManager, keyboard) {
+        homeRequests.collect {
+            settingsOpen = false
+            appActionsKey = null
+            if (search.text.isNotEmpty()) search.clearText()
+            if (focused) {
+                keyboard?.hide()
+                focusManager.clearFocus()
+            }
+        }
+    }
     LaunchedEffect(query) {
         listState.requestScrollToItem(0)
+    }
+    LaunchedEffect(keyboardVisible) {
+        if (wasKeyboardVisible && !keyboardVisible && search.text.isEmpty()) {
+            focusManager.clearFocus()
+        }
+        wasKeyboardVisible = keyboardVisible
     }
 
     Box(
@@ -227,6 +256,11 @@ internal fun LauncherScreen(
                     state = search,
                     interactions = searchInteractions,
                     focused = focused,
+                    placeholder = {
+                        if (appearance.showIdleSearchInfo && idle && !settingsOpen) {
+                            IdleSearchInfo(apps)
+                        }
+                    },
                     onSearch = {
                         keyboard?.hide()
                         focusManager.clearFocus()
@@ -295,26 +329,18 @@ private fun SearchField(
     state: TextFieldState,
     interactions: MutableInteractionSource,
     focused: Boolean,
+    placeholder: @Composable () -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val searchLabel = stringResource(R.string.search_apps)
-    val corners by animateDpAsState(
-        targetValue = if (focused || state.text.isNotBlank()) ResultCornerRadius else 40.dp,
+    val hintColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+    val mergeProgress = animateFloatAsState(
+        targetValue = if (focused || state.text.isNotEmpty()) 1f else 0f,
         animationSpec = motion.fastSpatialSpec(),
-        label = "Search corners",
-    )
-    val iconBackground by animateColorAsState(
-        targetValue = if (focused) colors.onPrimary else colors.primary,
-        animationSpec = motion.fastEffectsSpec(),
-        label = "Search icon background",
-    )
-    val iconTint by animateColorAsState(
-        targetValue = if (focused) colors.primary else colors.onPrimary,
-        animationSpec = motion.fastEffectsSpec(),
-        label = "Search icon color",
+        label = "Search field merge",
     )
     val searchStyle = MaterialTheme.typography.headlineSmall.copy(
         fontWeight = FontWeight.SemiBold,
@@ -325,30 +351,22 @@ private fun SearchField(
         state = state,
         modifier = modifier
             .heightIn(min = 72.dp)
+            .searchFieldBackground(mergeProgress, colors.primary, colors.primaryContainer)
             .semantics { contentDescription = searchLabel },
         interactionSource = interactions,
         textStyle = searchStyle,
-        placeholder = {
-            Text(
-                stringResource(R.string.search_hint),
-                style = searchStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+        placeholder = placeholder,
         leadingIcon = {
-            Box(
-                modifier = Modifier
-                    .padding(start = 10.dp, end = 6.dp)
-                    .size(44.dp)
-                    .background(iconBackground, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(Modifier.size(width = SearchButtonWidth, height = 48.dp), contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(R.drawable.ic_search),
                     contentDescription = null,
-                    modifier = Modifier.size(26.dp),
-                    tint = iconTint,
+                    modifier = Modifier.size(29.dp).graphicsLayer {
+                        val iconScale = 1f - 0.17f * mergeProgress.value
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+                    tint = colors.onPrimary,
                 )
             }
         },
@@ -363,16 +381,14 @@ private fun SearchField(
             }
         },
         lineLimits = TextFieldLineLimits.SingleLine,
-        shape = RoundedCornerShape(corners),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = colors.primary,
-            unfocusedContainerColor = colors.primaryContainer,
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
             focusedTextColor = colors.onPrimary,
-            unfocusedTextColor = colors.onPrimaryContainer,
-            focusedPlaceholderColor = colors.onPrimary.copy(alpha = 0.88f),
-            unfocusedPlaceholderColor = colors.onPrimaryContainer,
+            unfocusedTextColor = colors.onPrimary,
+            unfocusedPlaceholderColor = hintColor,
             focusedTrailingIconColor = colors.onPrimary,
-            unfocusedTrailingIconColor = colors.onPrimaryContainer,
+            unfocusedTrailingIconColor = colors.onPrimary,
             cursorColor = colors.onPrimary,
             selectionColors = TextSelectionColors(colors.onPrimary, colors.onPrimary.copy(alpha = 0.24f)),
             focusedIndicatorColor = Color.Transparent,
@@ -382,4 +398,70 @@ private fun SearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         onKeyboardAction = { onSearch() },
     )
+}
+
+private fun Modifier.searchFieldBackground(
+    mergeProgress: State<Float>,
+    accent: Color,
+    container: Color,
+): Modifier = drawWithCache {
+    val path = Path()
+    val buttonWidth = SearchButtonWidth.toPx().coerceAtMost(size.width)
+    val buttonCorner = 27.dp.toPx()
+    val fieldCorner = ResultCornerRadius.toPx()
+    val capsuleCorner = size.height / 2f
+    val rtl = layoutDirection == LayoutDirection.Rtl
+
+    onDrawBehind {
+        val progress = mergeProgress.value.coerceIn(0f, 1f)
+        // The shapes overlap slightly when joined so the shared edge has no visible seam.
+        val gap = lerp(6.dp.toPx(), -2.dp.toPx(), progress)
+        val capsuleStart = (buttonWidth + gap).coerceIn(0f, size.width)
+        scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f) {
+            drawSearchSegment(
+                path = path,
+                left = capsuleStart,
+                right = size.width,
+                leftRadius = lerp(capsuleCorner, 0f, progress),
+                rightRadius = lerp(capsuleCorner, fieldCorner, progress),
+                color = lerp(container, accent, progress),
+            )
+            drawSearchSegment(
+                path = path,
+                left = 0f,
+                right = buttonWidth,
+                leftRadius = lerp(buttonCorner, fieldCorner, progress),
+                rightRadius = lerp(buttonCorner, 0f, progress),
+                color = accent,
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawSearchSegment(
+    path: Path,
+    left: Float,
+    right: Float,
+    leftRadius: Float,
+    rightRadius: Float,
+    color: Color,
+) {
+    if (right <= left) return
+    val maxRadius = minOf(right - left, size.height) / 2f
+    val start = CornerRadius(leftRadius.coerceAtMost(maxRadius))
+    val end = CornerRadius(rightRadius.coerceAtMost(maxRadius))
+    path.rewind()
+    path.addRoundRect(
+        RoundRect(
+            left = left,
+            top = 0f,
+            right = right,
+            bottom = size.height,
+            topLeftCornerRadius = start,
+            bottomLeftCornerRadius = start,
+            topRightCornerRadius = end,
+            bottomRightCornerRadius = end,
+        ),
+    )
+    drawPath(path, color)
 }

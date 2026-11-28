@@ -1,7 +1,13 @@
 <resources>
     <string name="app_name" translatable="false">TypeThen</string>
     <string name="search_apps">Find an app</string>
-    <string name="search_hint">A few letters…</string>
+    <string name="idle_search_info">Search field animation</string>
+    <string name="idle_search_info_description">Show an ellipsis, app count, and RAM usage while the search field is idle</string>
+    <plurals name="idle_search_app_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="idle_search_ram">RAM · %1$s</string>
     <string name="clear_search">Clear search</string>
     <string name="no_matching_apps">No matching apps</string>
     <string name="app_unavailable">This app can’t be opened</string>

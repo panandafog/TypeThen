@@ -39,6 +39,7 @@ internal data class LauncherAppearance(
     val mode: LauncherThemeMode = LauncherThemeMode.System,
     val background: LauncherBackground = LauncherBackground.Geometry,
     val geometryMotion: Boolean = false,
+    val showIdleSearchInfo: Boolean = false,
 ) {
     companion object {
         fun fromPreferences(
@@ -47,6 +48,7 @@ internal data class LauncherAppearance(
             legacyMonochrome: Boolean,
             backgroundId: String? = null,
             geometryMotion: Boolean = false,
+            showIdleSearchInfo: Boolean = false,
         ): LauncherAppearance {
             val palette = LauncherPalette.entries.firstOrNull { it.id == paletteId }
                 ?: if (paletteId == null && legacyMonochrome) {
@@ -58,7 +60,7 @@ internal data class LauncherAppearance(
                 ?: LauncherThemeMode.System
             val background = LauncherBackground.entries.firstOrNull { it.id == backgroundId }
                 ?: if (palette.monochrome) LauncherBackground.None else LauncherBackground.Geometry
-            return LauncherAppearance(palette, mode, background, geometryMotion)
+            return LauncherAppearance(palette, mode, background, geometryMotion, showIdleSearchInfo)
         }
     }
 }

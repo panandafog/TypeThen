@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -100,7 +100,7 @@ private fun rememberDeviceTilt(active: Boolean): State<Offset> {
     val neutral = remember(rotation) { mutableStateOf<Offset?>(null) }
     if (!active) return tilt
 
-    LifecycleResumeEffect(sensors, rotation) {
+    LifecycleStartEffect(sensors, rotation) {
         val sensor = sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             ?: sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY)
         val matrix = FloatArray(9)
@@ -132,7 +132,7 @@ private fun rememberDeviceTilt(active: Boolean): State<Offset> {
         if (sensor != null) {
             sensors?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
         }
-        onPauseOrDispose {
+        onStopOrDispose {
             sensors?.unregisterListener(listener)
         }
     }
