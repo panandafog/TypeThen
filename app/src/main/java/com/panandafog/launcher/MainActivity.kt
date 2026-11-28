@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserManager
@@ -14,16 +13,17 @@ import android.provider.Settings
 import android.view.WindowInsets
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import java.text.Collator
 import kotlinx.coroutines.Dispatchers
@@ -50,14 +50,15 @@ class MainActivity : ComponentActivity() {
             legacyMonochrome = preferences.getBoolean(MONOCHROME_THEME, false),
         )
         applyThemeMode(appearance.mode)
-        val navigationBarStyle = if (resources.configuration.isNightModeActive) {
-            SystemBarStyle.dark(Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        }
-        enableEdgeToEdge(navigationBarStyle = navigationBarStyle)
+        WindowCompat.enableEdgeToEdge(window)
+        val systemBars = WindowCompat.getInsetsController(window, window.decorView)
         setContent {
-            LauncherTheme(palette = appearance.palette) {
+            val dark = isSystemInDarkTheme()
+            SideEffect {
+                systemBars.isAppearanceLightStatusBars = !dark
+                systemBars.isAppearanceLightNavigationBars = !dark
+            }
+            LauncherTheme(palette = appearance.palette, dark = dark) {
                 key(searchSession) {
                     LauncherScreen(
                         apps = apps,
