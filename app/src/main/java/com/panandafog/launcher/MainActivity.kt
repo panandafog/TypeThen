@@ -68,6 +68,8 @@ class MainActivity : ComponentActivity() {
             backgroundId = preferences.getString(BACKGROUND, null),
             geometryMotion = preferences.getBoolean(GEOMETRY_MOTION, false),
             showIdleSearchInfo = preferences.getBoolean(IDLE_SEARCH_INFO, false),
+            topographyEffectId = preferences.getString(TOPOGRAPHY_EFFECT, null),
+            clockStyleId = preferences.getString(CLOCK_STYLE, null),
         )
         systemDark = systemThemeContext.resources.configuration.isNightModeActive
         systemThemeContext.registerComponentCallbacks(systemThemeCallbacks)
@@ -174,6 +176,8 @@ class MainActivity : ComponentActivity() {
             putString(BACKGROUND, value.background.id)
             putBoolean(GEOMETRY_MOTION, value.geometryMotion)
             putBoolean(IDLE_SEARCH_INFO, value.showIdleSearchInfo)
+            putString(TOPOGRAPHY_EFFECT, value.topographyEffect.id)
+            putString(CLOCK_STYLE, value.clockStyle.id)
         }
         appearance = value
     }
@@ -247,6 +251,8 @@ class MainActivity : ComponentActivity() {
         const val BACKGROUND = "background"
         const val GEOMETRY_MOTION = "geometry_motion"
         const val IDLE_SEARCH_INFO = "idle_search_info"
+        const val TOPOGRAPHY_EFFECT = "topography_effect"
+        const val CLOCK_STYLE = "clock_style"
         const val SYSTEM_APP_FLAGS = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
     }
 }

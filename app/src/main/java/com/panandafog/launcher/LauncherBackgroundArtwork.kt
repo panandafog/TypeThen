@@ -33,7 +33,7 @@ import kotlin.random.Random
 
 internal fun LauncherBackground.brush(colors: ColorScheme, monochrome: Boolean): Brush =
     when (this) {
-        LauncherBackground.None, LauncherBackground.Topography -> SolidColor(colors.surface)
+        LauncherBackground.None, LauncherBackground.Topography, LauncherBackground.Clock -> SolidColor(colors.surface)
         LauncherBackground.Geometry -> if (monochrome) {
             SolidColor(colors.surface)
         } else {
@@ -43,26 +43,30 @@ internal fun LauncherBackground.brush(colors: ColorScheme, monochrome: Boolean):
 
 @Composable
 internal fun LauncherBackground.Artwork(
+    appearance: LauncherAppearance,
     modifier: Modifier = Modifier,
     preview: Boolean = false,
-    motionEnabled: Boolean = false,
+    visible: Boolean = true,
     motionActive: Boolean = false,
 ) {
     when (this) {
         LauncherBackground.None -> Unit
-        LauncherBackground.Topography -> TopographyArtwork(modifier, preview)
+        LauncherBackground.Topography -> TopographyArtwork(
+            modifier, preview, appearance.topographyEffect, motionActive,
+        )
+        LauncherBackground.Clock -> ClockArtwork(appearance.clockStyle, modifier, preview, visible)
         LauncherBackground.Geometry -> if (preview) {
             GeometryArtwork(width = 30.dp, modifier = modifier, motionEnabled = false, motionActive = false)
         } else {
             BoxWithConstraints(
                 modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
             ) {
-                val widthFraction = if (motionEnabled) 0.86f else 0.94f
+                val widthFraction = if (appearance.geometryMotion) 0.86f else 0.94f
                 val width = minOf(maxWidth * widthFraction, maxHeight * 0.55f, 456.dp)
                 GeometryArtwork(
                     width = width,
                     modifier = Modifier.align(Alignment.Center).offset(y = -maxHeight * 0.08f),
-                    motionEnabled = motionEnabled,
+                    motionEnabled = appearance.geometryMotion,
                     motionActive = motionActive,
                 )
             }

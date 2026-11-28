@@ -37,6 +37,15 @@
     <string name="background_none">Plain</string>
     <string name="background_geometry">Geometry</string>
     <string name="background_topography">Topography</string>
+    <string name="background_clock">Clock &amp; date</string>
+    <string name="topography_effect">Contour effect</string>
+    <string name="topography_static">Static</string>
+    <string name="topography_tilt">Tilt</string>
+    <string name="topography_wave">Light wave</string>
+    <string name="clock_style">Clock style</string>
+    <string name="clock_display">Display</string>
+    <string name="clock_card">Card</string>
+    <string name="clock_dial">Dial</string>
     <string name="geometry_motion">Motion effects</string>
     <string name="geometry_motion_description">Shapes drift, turn, and respond to tilting your phone</string>
     <string name="theme_mode">Theme mode</string>

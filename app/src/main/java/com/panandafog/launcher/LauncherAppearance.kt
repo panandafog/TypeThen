@@ -36,6 +36,19 @@ internal enum class LauncherBackground(
     None("none", R.string.background_none),
     Geometry("geometry", R.string.background_geometry),
     Topography("topography", R.string.background_topography),
+    Clock("clock", R.string.background_clock),
+}
+
+internal enum class TopographyEffect(val id: String, @get:StringRes val label: Int) {
+    Static("static", R.string.topography_static),
+    Tilt("tilt", R.string.topography_tilt),
+    Wave("wave", R.string.topography_wave),
+}
+
+internal enum class ClockStyle(val id: String, @get:StringRes val label: Int) {
+    Display("display", R.string.clock_display),
+    Card("card", R.string.clock_card),
+    Dial("dial", R.string.clock_dial),
 }
 
 internal data class LauncherAppearance(
@@ -44,6 +57,8 @@ internal data class LauncherAppearance(
     val background: LauncherBackground = LauncherBackground.Geometry,
     val geometryMotion: Boolean = false,
     val showIdleSearchInfo: Boolean = false,
+    val topographyEffect: TopographyEffect = TopographyEffect.Static,
+    val clockStyle: ClockStyle = ClockStyle.Display,
 ) {
     companion object {
         fun fromPreferences(
@@ -53,6 +68,8 @@ internal data class LauncherAppearance(
             backgroundId: String? = null,
             geometryMotion: Boolean = false,
             showIdleSearchInfo: Boolean = false,
+            topographyEffectId: String? = null,
+            clockStyleId: String? = null,
         ): LauncherAppearance {
             val palette = LauncherPalette.entries.firstOrNull { it.id == paletteId }
                 ?: if (paletteId == null && legacyMonochrome) {
@@ -64,7 +81,16 @@ internal data class LauncherAppearance(
                 ?: LauncherThemeMode.System
             val background = LauncherBackground.entries.firstOrNull { it.id == backgroundId }
                 ?: if (palette.monochrome) LauncherBackground.None else LauncherBackground.Geometry
-            return LauncherAppearance(palette, mode, background, geometryMotion, showIdleSearchInfo)
+            return LauncherAppearance(
+                palette = palette,
+                mode = mode,
+                background = background,
+                geometryMotion = geometryMotion,
+                showIdleSearchInfo = showIdleSearchInfo,
+                topographyEffect = TopographyEffect.entries.firstOrNull { it.id == topographyEffectId }
+                    ?: TopographyEffect.Static,
+                clockStyle = ClockStyle.entries.firstOrNull { it.id == clockStyleId } ?: ClockStyle.Display,
+            )
         }
     }
 }

@@ -36,6 +36,15 @@
     <string name="background_none">Без оформления</string>
     <string name="background_geometry">Геометрия</string>
     <string name="background_topography">Топография</string>
+    <string name="background_clock">Часы и дата</string>
+    <string name="topography_effect">Эффект линий</string>
+    <string name="topography_static">Статично</string>
+    <string name="topography_tilt">Наклон</string>
+    <string name="topography_wave">Световая волна</string>
+    <string name="clock_style">Стиль часов</string>
+    <string name="clock_display">Крупные цифры</string>
+    <string name="clock_card">Карточка</string>
+    <string name="clock_dial">Циферблат</string>
     <string name="geometry_motion">Эффекты движения</string>
     <string name="geometry_motion_description">Фигуры плывут, вращаются и реагируют на наклон телефона</string>
     <string name="theme_mode">Режим оформления</string>

@@ -66,6 +66,36 @@ class LauncherAppearanceTest {
     }
 
     @Test
+    fun clockStyleAndTopographyEffectAreRestoredIndependently() {
+        for (clockStyle in ClockStyle.entries) {
+            for (effect in TopographyEffect.entries) {
+                val appearance = LauncherAppearance.fromPreferences(
+                    paletteId = null,
+                    modeId = null,
+                    legacyMonochrome = false,
+                    backgroundId = "clock",
+                    topographyEffectId = effect.id,
+                    clockStyleId = clockStyle.id,
+                )
+                assertEquals(LauncherBackground.Clock, appearance.background)
+                assertEquals(clockStyle, appearance.clockStyle)
+                assertEquals(effect, appearance.topographyEffect)
+            }
+        }
+    }
+
+    @Test
+    fun olderPreferencesKeepTopographyStaticAndDefaultToDisplayClock() {
+        val appearance = LauncherAppearance.fromPreferences(
+            null, null, legacyMonochrome = false, backgroundId = "topography",
+        )
+
+        assertEquals(LauncherBackground.Topography, appearance.background)
+        assertEquals(TopographyEffect.Static, appearance.topographyEffect)
+        assertEquals(ClockStyle.Display, appearance.clockStyle)
+    }
+
+    @Test
     fun explicitPaletteAndModeTakePrecedenceOverLegacyPreference() {
         val appearance = LauncherAppearance.fromPreferences("colorful", "dark", legacyMonochrome = true)
 

@@ -85,7 +85,7 @@ internal fun LauncherSettings(
                     label = LauncherBackground::label,
                     shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
                     onSelect = { onAppearanceChange(appearance.copy(background = it)) },
-                    preview = { BackgroundPreview(it, appearance.palette.monochrome) },
+                    preview = { BackgroundPreview(it, appearance) },
                 )
                 AppearancePicker(
                     title = R.string.theme_mode,
@@ -101,6 +101,27 @@ internal fun LauncherSettings(
                     GeometrySettings(
                         motionEnabled = appearance.geometryMotion,
                         onMotionChange = { onAppearanceChange(appearance.copy(geometryMotion = it)) },
+                    )
+                }
+                AnimatedSettingsSection(visible = appearance.background == LauncherBackground.Topography) {
+                    AppearancePicker(
+                        title = R.string.topography_effect,
+                        selected = appearance.topographyEffect,
+                        options = TopographyEffect.entries,
+                        label = TopographyEffect::label,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        onSelect = { onAppearanceChange(appearance.copy(topographyEffect = it)) },
+                    )
+                }
+                AnimatedSettingsSection(visible = appearance.background == LauncherBackground.Clock) {
+                    AppearancePicker(
+                        title = R.string.clock_style,
+                        selected = appearance.clockStyle,
+                        options = ClockStyle.entries,
+                        label = ClockStyle::label,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        onSelect = { onAppearanceChange(appearance.copy(clockStyle = it)) },
+                        preview = { BackgroundPreview(LauncherBackground.Clock, appearance.copy(clockStyle = it)) },
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -250,18 +271,18 @@ private fun PalettePicker(
 }
 
 @Composable
-private fun BackgroundPreview(background: LauncherBackground, monochrome: Boolean) {
+private fun BackgroundPreview(background: LauncherBackground, appearance: LauncherAppearance) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = Modifier
             .size(width = 40.dp, height = 30.dp)
             .clip(shape)
-            .background(background.brush(colors, monochrome))
+            .background(background.brush(colors, appearance.palette.monochrome))
             .border(1.dp, colors.outlineVariant, shape),
         contentAlignment = Alignment.Center,
     ) {
-        background.Artwork(preview = true)
+        background.Artwork(appearance, preview = true)
     }
 }
 

@@ -23,13 +23,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 
-private const val DRIFT_CYCLE_NANOS = 14_000_000_000f
-private const val FULL_TURN = (2 * PI).toFloat()
+internal const val FULL_TURN = (2 * PI).toFloat()
+private const val TILT_DEAD_ZONE = (1.25 * PI / 180).toFloat()
+private const val TILT_RESPONSE_RANGE = (25 * PI / 180).toFloat()
+private const val TILT_CALIBRATION_NANOS = 280_000_000L
+private const val TILT_RECENTER_NANOS = 8_000_000_000f
+private val tiltSensorTypes = intArrayOf(
+    Sensor.TYPE_ROTATION_VECTOR,
+    Sensor.TYPE_GAME_ROTATION_VECTOR,
+    Sensor.TYPE_GRAVITY,
+    Sensor.TYPE_ACCELEROMETER,
+)
 
 internal class GeometryMotion(
     val tilt: State<Offset>,
@@ -39,10 +52,17 @@ internal class GeometryMotion(
 @Composable
 internal fun rememberGeometryMotion(active: Boolean): GeometryMotion {
     val tilt = rememberDeviceTilt(active)
+    val phase = rememberMotionPhase(active, periodMillis = 14_000)
+    return remember(tilt, phase) { GeometryMotion(tilt, phase) }
+}
+
+@Composable
+internal fun rememberMotionPhase(active: Boolean, periodMillis: Int): State<Float> {
     val phase = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(active) {
+    LaunchedEffect(active, periodMillis) {
         if (!active) return@LaunchedEffect
 
+        val periodNanos = periodMillis * 1_000_000f
         val durationScale = coroutineContext[MotionDurationScale]
         var previousFrame: Long? = null
         while (isActive) {
@@ -54,14 +74,14 @@ internal fun rememberGeometryMotion(active: Boolean): GeometryMotion {
             }
             withInfiniteAnimationFrameNanos { frame ->
                 previousFrame?.let { previous ->
-                    val advance = (frame - previous) / DRIFT_CYCLE_NANOS / scale * FULL_TURN
+                    val advance = (frame - previous) / periodNanos / scale * FULL_TURN
                     phase.floatValue = (phase.floatValue + advance) % FULL_TURN
                 }
                 previousFrame = frame
             }
         }
     }
-    return remember(tilt, phase) { GeometryMotion(tilt, phase) }
+    return phase
 }
 
 internal fun Modifier.moveGeometry(
@@ -78,13 +98,13 @@ internal fun Modifier.moveGeometry(
         val horizontalDrift = 0.6f * sin(angle) + 0.18f * sin(2f * angle)
         val verticalDrift = 0.7f * cos(angle + 0.3f) + 0.22f * sin(2f * angle + 0.6f)
         val tilt = motion.tilt.value
-        translationX = (depth * (tilt.x + horizontalDrift)).toPx()
-        translationY = (depth * (tilt.y + verticalDrift)).toPx()
+        translationX = (depth * (2.1f * tilt.x + horizontalDrift)).toPx()
+        translationY = (depth * (1.9f * tilt.y + verticalDrift)).toPx()
         cameraDistance = 650.dp.toPx()
-        rotationX = 13f * tilt.y + 6f * cos(angle)
-        rotationY = -13f * tilt.x + 6f * sin(angle)
+        rotationX = 24f * tilt.y + 6f * cos(angle)
+        rotationY = -24f * tilt.x + 6f * sin(angle)
         rotationZ = phase * (180f / PI.toFloat()) * turnsPerCycle +
-            rockDegrees * sin(angle + 0.6f) + 8f * tilt.x + 4f * tilt.y
+            rockDegrees * sin(angle + 0.6f) + 16f * tilt.x + 8f * tilt.y
         val scale = 1f + 0.03f * cos(angle)
         scaleX = scale
         scaleY = scale
@@ -92,49 +112,99 @@ internal fun Modifier.moveGeometry(
 }
 
 @Composable
-private fun rememberDeviceTilt(active: Boolean): State<Offset> {
+internal fun rememberDeviceTilt(active: Boolean): State<Offset> {
     val context = LocalContext.current
     val rotation = LocalView.current.display?.rotation ?: Surface.ROTATION_0
     val sensors = remember(context) { context.getSystemService(SensorManager::class.java) }
     val tilt = remember { mutableStateOf(Offset.Zero) }
-    val neutral = remember(rotation) { mutableStateOf<Offset?>(null) }
     if (!active) return tilt
 
     LifecycleStartEffect(sensors, rotation) {
-        val sensor = sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-            ?: sensors?.getDefaultSensor(Sensor.TYPE_GRAVITY)
         val matrix = FloatArray(9)
+        val calibration = TiltCalibration()
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val gravity = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                val type = event.sensor.type
+                val x: Float
+                val y: Float
+                val z: Float
+                if (type == Sensor.TYPE_ROTATION_VECTOR || type == Sensor.TYPE_GAME_ROTATION_VECTOR) {
                     SensorManager.getRotationMatrixFromVector(matrix, event.values)
                     // The last row expresses the vertical axis in device coordinates.
-                    Offset(matrix[6], matrix[7])
+                    x = matrix[6]
+                    y = matrix[7]
+                    z = matrix[8]
                 } else {
-                    Offset(event.values[0], event.values[1]) / SensorManager.GRAVITY_EARTH
+                    x = event.values[0] / SensorManager.GRAVITY_EARTH
+                    y = event.values[1] / SensorManager.GRAVITY_EARTH
+                    z = event.values[2] / SensorManager.GRAVITY_EARTH
                 }
-                if (!gravity.x.isFinite() || !gravity.y.isFinite()) return
+                val magnitude = hypot(hypot(x, y), z)
+                if (!magnitude.isFinite() || magnitude < 0.1f) return
+                if (type == Sensor.TYPE_ACCELEROMETER && magnitude !in 0.75f..1.25f) return
                 val screenTilt = when (rotation) {
-                    Surface.ROTATION_90 -> Offset(gravity.y, gravity.x)
-                    Surface.ROTATION_180 -> Offset(-gravity.x, gravity.y)
-                    Surface.ROTATION_270 -> Offset(-gravity.y, -gravity.x)
-                    else -> Offset(gravity.x, -gravity.y)
+                    Surface.ROTATION_90 -> screenTiltAngles(y, x, z)
+                    Surface.ROTATION_180 -> screenTiltAngles(-x, y, z)
+                    Surface.ROTATION_270 -> screenTiltAngles(-y, -x, z)
+                    else -> screenTiltAngles(x, -y, z)
                 }
 
-                val baseline = neutral.value ?: screenTilt.also { neutral.value = it }
-                val delta = (screenTilt - baseline) * 3f
-                val target = Offset(delta.x.coerceIn(-1f, 1f), delta.y.coerceIn(-1f, 1f))
-                tilt.value += (target - tilt.value) * 0.2f
+                val target = calibration.update(screenTilt, event.timestamp)
+                val smoothing = if (type == Sensor.TYPE_ACCELEROMETER) 0.16f else 0.28f
+                tilt.value += (target - tilt.value) * smoothing
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        if (sensor != null) {
-            sensors?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        if (sensors != null) {
+            tiltSensorTypes.any { type ->
+                sensors.getDefaultSensor(type)?.let {
+                    sensors.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME)
+                } == true
+            }
         }
         onStopOrDispose {
             sensors?.unregisterListener(listener)
         }
     }
     return tilt
+}
+
+internal fun screenTiltAngles(x: Float, y: Float, z: Float): Offset =
+    Offset(atan2(x, hypot(y, z)), atan2(y, z))
+
+internal fun tiltRelativeTo(angles: Offset, baseline: Offset): Offset {
+    val roll = angles.x - baseline.x
+    val pitch = wrapAngle(angles.y - baseline.y)
+    // Pitch becomes ambiguous when gravity is aligned with the screen's horizontal axis.
+    val pitchWeight = minOf(cos(angles.x), cos(baseline.x)).coerceAtLeast(0f)
+    return Offset(tiltResponse(roll), tiltResponse(pitch * pitchWeight))
+}
+
+private fun wrapAngle(angle: Float): Float = atan2(sin(angle), cos(angle))
+
+private fun tiltResponse(angle: Float): Float {
+    val movement = (abs(angle) - TILT_DEAD_ZONE).coerceAtLeast(0f)
+    return sign(angle) * movement / (TILT_RESPONSE_RANGE + movement)
+}
+
+internal class TiltCalibration {
+    private var neutral: Offset? = null
+    private var startedAt = 0L
+    private var lastSampleAt = 0L
+
+    fun update(angles: Offset, timestamp: Long): Offset {
+        val previous = neutral ?: angles.also { startedAt = timestamp }
+        val calibrating = timestamp - startedAt < TILT_CALIBRATION_NANOS
+        val elapsed = (timestamp - lastSampleAt).coerceIn(0L, 100_000_000L)
+        lastSampleAt = timestamp
+
+        val follow = if (calibrating) 0.25f else elapsed / TILT_RECENTER_NANOS
+        val reference = Offset(
+            previous.x + (angles.x - previous.x) * follow,
+            wrapAngle(previous.y + wrapAngle(angles.y - previous.y) * follow),
+        )
+        neutral = reference
+        return if (calibrating) Offset.Zero else tiltRelativeTo(angles, reference)
+    }
 }

@@ -158,10 +158,11 @@ internal fun LauncherScreen(
                 label = "Artwork opacity",
             )
             background.Artwork(
+                appearance = appearance,
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = artworkOpacity.value },
-                motionEnabled = appearance.geometryMotion,
+                visible = idle,
                 motionActive = idle && !settingsOpen,
             )
         }
